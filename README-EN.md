@@ -3,7 +3,7 @@
 # 🛰️ BLACK BOX – Investigating the Vega-7 Mission
 
 ![C17](https://img.shields.io/badge/language-C17-blue)
-![Deadline](https://img.shields.io/badge/deadline-18.12.2026-red)
+![Deadline](https://img.shields.io/badge/deadline-31.12.2026-red)
 
 *Slovenská verzia zadania: [README.md](README.md)*
 
@@ -61,11 +61,11 @@ Every following line describes the state of the ship **at the end of one day**:
 
 | Column        | Meaning                                      | Valid value                                               |
 |---------------|----------------------------------------------|-----------------------------------------------------------|
-| `day`         | Mission day number.                          | Integer `>= 0`, greater than in the previous valid record. |
+| `day`         | Mission day number.                          | Integer from `0` to `1000000`, greater than in the previous valid record. |
 | `crew`        | Number of crew members registered that day.  | Integer from `1` to `100`.                                |
-| `food`        | Remaining food supply.                       | Integer `>= 0`.                                           |
-| `oxygen`      | Remaining oxygen supply.                     | Integer `>= 0`.                                           |
-| `temperature` | Cabin temperature in °C.                     | Decimal number, e.g. `21.5`.                              |
+| `food`        | Remaining food supply.                       | Integer from `0` to `1000000`.                            |
+| `oxygen`      | Remaining oxygen supply.                     | Integer from `0` to `1000000`.                            |
+| `temperature` | Cabin temperature in °C.                     | Decimal number from `-100` to `100`, e.g. `21.5`.         |
 | `event`       | Event reported by the onboard system.        | One of `START`, `OK`, `STORM`, `RESUPPLY`.                |
 
 Meaning of the events:
@@ -91,8 +91,8 @@ day,crew,food,oxygen,temperature,event
 
 A line is **corrupted** if at least one of the following is true:
 
-- it does not have exactly 6 values,
-- a numeric value is not a number (e.g. `1x7`, an empty value),
+- it does not have exactly 6 values (this also applies to an empty line in the middle of the file),
+- a numeric value is not written in the allowed form (see below), e.g. `1x7` or an empty value,
 - a value is outside the valid range from the table above,
 - the event is not one of the four allowed values,
 - the day number is not greater than the day number of the previous **valid** record (e.g. a duplicate day).
@@ -101,8 +101,17 @@ A corrupted line is not included in the analysis. The program remembers its **li
 is line 1) and lists it in the integrity report. A corrupted line is not a program error, it is a normal part of the
 investigation.
 
+Allowed form of numbers in the record:
+
+- **Integers** (`day`, `crew`, `food`, `oxygen`) consist **only of the digits** `0`–`9`. They must not contain spaces,
+  a sign (`+`, `-`) or any other characters.
+- **Temperature** has the form: an optional `-` sign, at least one digit and optionally a dot followed by **exactly
+  one** digit. Valid examples are `21`, `21.5`, `-3.5`. Invalid examples are ` 21.5` (space), `+21.5`, `21.`, `.5`,
+  `21.55`, `2.15e1`, `nan` or `inf`.
+
 The program must correctly handle files with both `\n` (Linux, macOS) and `\r\n` (Windows) line endings. You may assume
-that no line is longer than 255 characters. Ignore empty lines at the end of the file.
+that no line is longer than 255 characters. Ignore empty lines at the end of the file; they are not counted as
+record lines either. An empty line that is followed by a non-empty line later in the file is a corrupted line.
 
 ## Consumption Model and Analysis Rules
 
@@ -492,9 +501,38 @@ extensions and without warnings with the `-Wall -Wextra` switches.
 - Check the result of every allocation. With `realloc`, do not lose the original pointer if the allocation fails.
 - Before the program exits, free all allocated memory with `free`, including when exiting because of an error.
 
-- Structures (`struct`) are covered only in exercise 8, so the assignment does not require them. Records can be stored
-  in **parallel arrays** (one array per column; the same index means the same record). We recommend storing the event
-  as an integer, for example `0 = START`, `1 = OK` and so on.
+- Structures (`struct`) are covered only in exercise 8, so the assignment does not require them. Store the records in
+  **parallel arrays** (one array per column; the same index means the same record). We recommend storing the event as
+  an integer, for example `0 = START`, `1 = OK` and so on.
+- **Do not use global variables.** Declare the arrays as local variables in the `main` function and pass them to other
+  functions as parameters.
+- **Hint – changing an array inside a function.** If a function has to grow an array with `realloc`, passing just the
+  `int *` pointer is not enough. The function would only change its local copy of the pointer and `main` would never
+  learn the new address. Therefore pass the **address of the pointer**, i.e. a parameter of type `int **`:
+
+```c
+int grow_int_array(int **array, int new_capacity) {
+    int *tmp = realloc(*array, new_capacity * sizeof(int));
+    if (tmp == NULL) {
+        return 0;          /* the original array in *array stays valid */
+    }
+    *array = tmp;          /* changes the pointer in main */
+    return 1;
+}
+
+/* in main: */
+int *food = NULL;
+int capacity = 0;
+if (!grow_int_array(&food, 8)) { /* allocation error */ }
+capacity = 8;
+food[0] = 45;              /* the array is used as usual */
+```
+
+Likewise, if a function changes the number of loaded records or the capacity, it receives their address
+(`int *count`, `int *capacity`). Prepare a similar function for `double **` for the temperature array.
+- **Hint – anomalies.** You do not have to store the anomalies in additional arrays. It is enough to recompute them by
+  going through the records every time they are printed (the `anomalies` and `verdict` commands and writing the
+  report).
 
 ### Working with Files
 
@@ -635,6 +673,6 @@ assignment (*Assignment*) in Microsoft Teams.
 Submission is individual: each student attaches their own ZIP through their own account. Do not upload the file to a
 shared channel or to the team's Files tab. Submitting only the source file is not considered a completed assignment.
 
-**Deadline:** `18.12.2026 23:59`
+**Deadline:** `31.12.2026 23:59`
 
 If you have questions or technical problems, contact the teacher through the course communication channels.

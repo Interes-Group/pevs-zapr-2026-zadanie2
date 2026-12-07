@@ -3,7 +3,7 @@
 # 🛰️ ČIERNA SKRINKA – Vyšetrovanie misie Vega-7
 
 ![C17](https://img.shields.io/badge/language-C17-blue)
-![Termín odovzdania](https://img.shields.io/badge/termin-18.12.2026-red)
+![Termín odovzdania](https://img.shields.io/badge/termin-31.12.2026-red)
 
 *English version of the assignment: [README-EN.md](README-EN.md)*
 
@@ -59,11 +59,11 @@ Každý ďalší riadok popisuje stav lode **na konci jedného dňa**:
 
 | Stĺpec        | Význam                                       | Platná hodnota                                  |
 |---------------|----------------------------------------------|-------------------------------------------------|
-| `day`         | Číslo dňa misie.                             | Celé číslo `>= 0`, väčšie ako v predošlom platnom zázname. |
+| `day`         | Číslo dňa misie.                             | Celé číslo od `0` po `1000000`, väčšie ako v predošlom platnom zázname. |
 | `crew`        | Počet členov posádky evidovaných v ten deň.  | Celé číslo od `1` po `100`.                     |
-| `food`        | Zostávajúca zásoba jedla.                    | Celé číslo `>= 0`.                              |
-| `oxygen`      | Zostávajúca zásoba kyslíka.                  | Celé číslo `>= 0`.                              |
-| `temperature` | Teplota v kabíne v °C.                       | Desatinné číslo, napr. `21.5`.                  |
+| `food`        | Zostávajúca zásoba jedla.                    | Celé číslo od `0` po `1000000`.                 |
+| `oxygen`      | Zostávajúca zásoba kyslíka.                  | Celé číslo od `0` po `1000000`.                 |
+| `temperature` | Teplota v kabíne v °C.                       | Desatinné číslo od `-100` po `100`, napr. `21.5`. |
 | `event`       | Udalosť hlásená palubným systémom.           | Jedna z hodnôt `START`, `OK`, `STORM`, `RESUPPLY`. |
 
 Význam udalostí:
@@ -88,8 +88,8 @@ day,crew,food,oxygen,temperature,event
 
 Riadok je **poškodený**, ak platí aspoň jedno z nasledujúcich:
 
-- nemá presne 6 hodnôt,
-- niektorá číselná hodnota nie je číslo (napr. `1x7`, prázdna hodnota),
+- nemá presne 6 hodnôt (to platí aj pre prázdny riadok uprostred súboru),
+- niektorá číselná hodnota nie je zapísaná v povolenom tvare (pozri nižšie), napr. `1x7` alebo prázdna hodnota,
 - niektorá hodnota je mimo platného rozsahu z tabuľky vyššie,
 - udalosť nie je jedna zo štyroch povolených hodnôt,
 - číslo dňa nie je väčšie ako číslo dňa v predošlom **platnom** zázname (napr. duplicitný deň).
@@ -97,8 +97,17 @@ Riadok je **poškodený**, ak platí aspoň jedno z nasledujúcich:
 Poškodený riadok sa do analýzy nezahrnie. Program si zapamätá jeho **číslo riadku v súbore** (hlavička je riadok 1) a
 uvedie ho v správe o integrite. Poškodený riadok nie je chybou programu, je to bežná súčasť vyšetrovania.
 
+Povolený tvar čísel v zázname:
+
+- **Celé čísla** (`day`, `crew`, `food`, `oxygen`) sa skladajú **iba z číslic** `0`–`9`. Nesmú obsahovať medzery,
+  znamienko (`+`, `-`) ani iné znaky.
+- **Teplota** má tvar: voliteľné znamienko `-`, aspoň jedna číslica a voliteľne bodka, za ktorou nasleduje **práve
+  jedna** číslica. Platné sú napr. `21`, `21.5`, `-3.5`. Neplatné sú napr. ` 21.5` (medzera), `+21.5`, `21.`, `.5`,
+  `21.55`, `2.15e1`, `nan` alebo `inf`.
+
 Program musí správne spracovať súbory s koncami riadkov `\n` (Linux, macOS) aj `\r\n` (Windows). Môžete predpokladať,
-že žiadny riadok nemá viac ako 255 znakov. Prázdne riadky na konci súboru ignorujte.
+že žiadny riadok nemá viac ako 255 znakov. Prázdne riadky na konci súboru ignorujte; nepočítajú sa ani medzi
+riadky so záznamami. Prázdny riadok, za ktorým v súbore ešte nasleduje neprázdny riadok, je poškodený riadok.
 
 ## Model spotreby a pravidlá analýzy
 
@@ -483,9 +492,37 @@ Program implementujte v jazyku **C 17**. Musí sa dať skompilovať štandardný
 - Výsledok každej alokácie kontrolujte. Pri `realloc` nestraťte pôvodný pointer, ak alokácia zlyhá.
 - Pred ukončením programu uvoľnite všetku alokovanú pamäť pomocou `free`, a to aj pri chybovom ukončení.
 
-- Štruktúry (`struct`) sa preberajú až na 8. cvičení, preto zadanie ich použitie nevyžaduje. Záznamy možno uložiť do
+- Štruktúry (`struct`) sa preberajú až na 8. cvičení, preto zadanie ich použitie nevyžaduje. Záznamy uložte do
   **paralelných polí** (jedno pole pre každý stĺpec, rovnaký index znamená rovnaký záznam). Udalosť odporúčame uložiť
   ako celé číslo, napríklad `0 = START`, `1 = OK` a podobne.
+- **Nepoužívajte globálne premenné.** Polia deklarujte ako lokálne premenné vo funkcii `main` a do ďalších funkcií ich
+  posielajte ako parametre.
+- **Nápoveda – zmena poľa vo funkcii.** Ak má funkcia pole zväčšiť pomocou `realloc`, nestačí jej poslať samotný
+  pointer `int *`. Funkcia by zmenila iba svoju lokálnu kópiu pointera a `main` by o novej adrese nevedel. Funkcii
+  preto pošlite **adresu pointera**, teda parameter typu `int **`:
+
+```c
+int grow_int_array(int **array, int new_capacity) {
+    int *tmp = realloc(*array, new_capacity * sizeof(int));
+    if (tmp == NULL) {
+        return 0;          /* pôvodné pole v *array ostáva platné */
+    }
+    *array = tmp;          /* zmení pointer v main */
+    return 1;
+}
+
+/* v main: */
+int *food = NULL;
+int capacity = 0;
+if (!grow_int_array(&food, 8)) { /* chyba alokácie */ }
+capacity = 8;
+food[0] = 45;              /* pole sa používa ako zvyčajne */
+```
+
+Rovnako, ak funkcia mení počet načítaných záznamov alebo kapacitu, dostane ich adresu (`int *count`,
+`int *capacity`). Pre pole teplôt si pripravte obdobnú funkciu pre `double **`.
+- **Nápoveda – anomálie.** Anomálie nemusíte ukladať do ďalších polí. Stačí ich pri každom výpise (príkazy
+  `anomalies`, `verdict` aj zápis správy) znova prepočítať prechodom cez záznamy.
 
 ### Práca so súbormi
 
@@ -621,6 +658,6 @@ Odovzdáva sa **celý projekt ako ZIP archív**, nie samostatný súbor `main.c`
 Odovzdanie je individuálne: každý študent priloží svoj vlastný ZIP cez svoje konto. Súbor neodovzdávajte do
 spoločného kanála ani do záložky Súbory tímu. Odovzdanie samotného zdrojového súboru sa nepovažuje za splnenie zadania.
 
-**Termín odovzdania:** `18.12.2026 23:59`
+**Termín odovzdania:** `31.12.2026 23:59`
 
 V prípade otázok alebo technických problémov kontaktujte vyučujúceho cez komunikačné kanály predmetu.
